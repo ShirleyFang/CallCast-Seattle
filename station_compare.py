@@ -24,6 +24,8 @@ from chart_theme import (
     STATION_COLORS,
     STATION_EDGES,
     SURFACE,
+    UNPICKED_BAR,
+    UNPICKED_EDGE,
     add_gap_fills,
     apply_plotly_theme,
     day_colors,
@@ -320,14 +322,13 @@ def station_means(history, station_ids):
 
 
 def station_bar_chart(means, picked=()):
-    """All stations' averages on the mint-to-rose scale; picked stations in their comparison
-    colours; the average station as a dashed line."""
+    """All stations' averages in one neutral grey; picked stations in their comparison colours;
+    the average station as a dashed line."""
     picked = [s for s in picked if s in means.index][:MAX_COMPARE]
-    shades = [day_colors(v, means.max()) for v in means]
     # Every bar has a thin darker edge of its colour so the pale ones show on the panel.
     pick_edges = dict(zip(COLORS, STATION_EDGES))
-    colors = [station_color(picked, s) if s in picked else f for s, (f, _) in zip(means.index, shades)]
-    edges = [pick_edges.get(c, e) for c, (_, e) in zip(colors, shades)]
+    colors = [station_color(picked, s) if s in picked else UNPICKED_BAR for s in means.index]
+    edges = [pick_edges.get(c, UNPICKED_EDGE) for c in colors]
     fig = go.Figure(go.Bar(
         x=list(means.index), y=means.to_numpy(),
         marker={"color": colors, "cornerradius": 4, "line": {"color": edges, "width": 1}},

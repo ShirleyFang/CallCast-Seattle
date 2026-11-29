@@ -1,9 +1,10 @@
-"""Weather summary for the Prediction tab: one icon with the shift's low and high and any rain or
-snow. It sits next to the estimate and never changes it.
+"""Weather summary for the Prediction tab: one icon with the shift's low and high and any rain.
+It sits next to the estimate and never changes it.
 
 get_shift_weather(target_date, now) returns None when there is no forecast for the shift, or a dict:
     condition  one of CONDITIONS, e.g. "rain"
-    label      the words for the icon, also its alt text, e.g. "Rain"
+    label      the words for the icon, also its alt text, e.g. "Rain", or "Rain and wind" when the
+               wind alert also fires
     temp_min, temp_max (degC), rain_mm, snow_cm, source
 It uses the forecast the weather alerts use (weather_alerts.forecast_source), so only weather known
 at the planning time. Saved shifts take their weather codes from data/weather_codes_gfs_global_day3.csv
@@ -41,7 +42,8 @@ CONDITIONS = [
 ]
 LABELS = {
     "thunder": "Thunderstorms",
-    "snow": "Snow",
+    # forecast snow amounts are unreliable, so the line names snow without an amount
+    "snow": "Snow in the forecast",
     "sleet": "Sleet or freezing rain",
     "heavy_rain": "Heavy rain",
     "rain": "Rain",
@@ -102,12 +104,14 @@ def code_shifts(hourly):
     return out
 
 
-# The icon for a shift: code 63 gives "rain"; a dry shift with gusts of 65 km/h gives "wind".
+# The icon for a shift: code 63 gives "rain"; a dry or foggy shift with gusts of 65 km/h (the wind
+# alert) gives "wind", so the line matches the alert.
 def shift_condition(code, cloud, gust):
-    if code in CODE_CONDITION:
-        return CODE_CONDITION[code]
-    if gust >= WIND_GUST:
+    condition = CODE_CONDITION.get(code)
+    if gust >= WIND_GUST and condition in (None, "fog"):
         return "wind"
+    if condition:
+        return condition
     return "cloudy" if cloud >= CLOUDY else "partly_cloudy" if cloud >= PARTLY else "sun"
 
 
@@ -147,9 +151,13 @@ def get_shift_weather(target_date, now, root=ROOT, fetch=None):
     except (OSError, ValueError, KeyError, TypeError, requests.RequestException):
         return None
     condition = shift_condition(int(row["weather_code"]), row["cloud_cover"], row["gust_max"])
+    label = LABELS[condition]
+    # A rainy shift with the wind alert keeps the rain icon and names the wind, e.g. Mar 11 2026.
+    if row["gust_max"] >= WIND_GUST and condition in ("rain", "heavy_rain"):
+        label += " and wind"
     return {
         "condition": condition,
-        "label": LABELS[condition],
+        "label": label,
         "temp_min": float(row["temp_min"]),
         "temp_max": float(row["temp_max"]),
         "rain_mm": float(row["precip_sum"]),
@@ -161,10 +169,10 @@ def get_shift_weather(target_date, now, root=ROOT, fetch=None):
 # The words beside the icon, e.g. "Rain · Low 4 °C, high 9 °C · 12.3 mm rain".
 def weather_text(summary):
     parts = [summary["label"], f"Low {round(summary['temp_min'])} °C, high {round(summary['temp_max'])} °C"]
-    # precipitation includes melted snow, so a snowy shift shows only its snow
-    if round(summary["snow_cm"], 1) > 0:
-        parts.append(f"{summary['snow_cm']:.1f} cm snow")
-    elif round(summary["rain_mm"], 1) > 0:
+    # Snow amounts are unreliable and precipitation includes melted snow, so a snowy shift shows
+    # no amount: "Snow in the forecast · Low 0 °C, high 5 °C".
+    snowy = summary["condition"] == "snow" or round(summary["snow_cm"], 1) > 0
+    if not snowy and round(summary["rain_mm"], 1) > 0:
         parts.append(f"{summary['rain_mm']:.1f} mm rain")
     return " · ".join(parts)
 

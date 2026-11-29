@@ -492,7 +492,8 @@ with prediction_tab:
         now = pd.Timestamp.now(tz="America/Los_Angeles").tz_localize(None)
         # The shift's weather icon, low and high, from the same forecast as the alerts; no line
         # when there is no forecast for the shift.
-        weather_line = weather_now_html(get_shift_weather(target_date, now))
+        summary = get_shift_weather(target_date, now)
+        weather_line = weather_now_html(summary)
         if weather_line:
             with container.container(key="prediction_weather_now"):
                 st.html(weather_line)
@@ -510,8 +511,10 @@ with prediction_tab:
                 st.html(tb.note(WEATHER_NOTE, under=True))
             else:
                 st.html(tb.note(weather["messages"][0]))
-            # Snow and ice are not in our alerts, so point to the official NWS ones for upcoming shifts.
-            if show_nws(target_date, now):
+            # Snow and ice are not in our alerts, so point to the official NWS ones for upcoming
+            # shifts, and for any upcoming shift whose weather line shows snow.
+            snow = summary is not None and summary["condition"] == "snow"
+            if show_nws(target_date, now, snow):
                 # The NWS logo in front of the note; the plain note when the logo file is missing.
                 nws, nws_css = nws_note_html(tb.note(NWS_NOTE))
                 if nws_css:

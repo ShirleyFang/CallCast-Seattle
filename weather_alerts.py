@@ -12,9 +12,10 @@ Which forecast is used, so the alert matches what was known at the planning time
     previous_runs  later shifts whose planning time has passed: the archived GFS day-3 forecast
     live           planning time still ahead and the shift within ALERT_DAYS: the latest forecast
 weather_now.py picks its forecast the same way (forecast_source) and shares the same download.
-Under the alerts, show_nws(target_date, now) says when to point to the official NWS watches and
+Under the alerts, show_nws(target_date, now, snow) says when to point to the official NWS watches and
 warnings (a link only, no NWS API): for every shift not yet over and within ALERT_DAYS, alert or not,
-since our forecast has no snow or ice.
+since our forecast has no snow amount or ice, and for any shift not yet over whose weather line shows
+snow. A shift that is over never gets it: the link shows today's warnings, not that day's.
 Thresholds and their check: README Step 15 (a) and (e), scripts/check_alert_thresholds.py.
 With CALLCAST_OFFLINE=1 (set by the tests) nothing is downloaded: those shifts show "unavailable".
 """
@@ -197,8 +198,9 @@ def get_weather_alerts(target_date, now, root=ROOT, fetch=None):
     return {"status": "alert", "messages": [MESSAGES[k] for k in kinds], "kinds": kinds, "source": source}
 
 
-def show_nws(target_date, now):
-    """True if the shift is not over yet and ends within ALERT_DAYS of `now` (Seattle local time)."""
+def show_nws(target_date, now, snow=False):
+    """True if the shift is not over yet and either ends within ALERT_DAYS of `now` (Seattle local
+    time) or its weather line shows snow."""
     shift_end = pd.Timestamp(target_date).normalize() + pd.Timedelta(days=1, hours=8)
     now = pd.Timestamp(now)
-    return now < shift_end <= now + pd.Timedelta(days=ALERT_DAYS)
+    return now < shift_end and (snow or shift_end <= now + pd.Timedelta(days=ALERT_DAYS))

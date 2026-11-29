@@ -79,6 +79,9 @@ PICK_MINT = "#B5F0DD"
 STATION_COLORS = [LAVENDER, YELLOW, PICK_MINT]
 STATION_EDGES = ["#44357A", "#64500F", "#1F5C49"]
 STATION_TEXT = [INK, INK, INK]
+# Bars of stations that are not picked: one neutral sage grey and its darker edge, so only the
+# picks have colour.
+UNPICKED_BAR, UNPICKED_EDGE = SAGE, SAGE_DARK
 # Gold for warnings and clear event effects; moss and gold also mark the two event stations.
 MOSS = "#4A6B45"
 OCHRE = "#D6AC4E"

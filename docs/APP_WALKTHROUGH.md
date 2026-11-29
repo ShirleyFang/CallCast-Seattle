@@ -682,7 +682,8 @@ it.
 * Clicking up to 3 areas compares them with the average station (citywide
   calls divided by 34): summary table, last 90 days, monthly, weekday and
   category share charts (`station_compare.py`).
-* A bar chart shows every station's average in number order.
+* A bar chart shows every station's average in number order: the picked
+  stations in their pick colours, all the others one neutral grey.
 
 ### Events
 
@@ -807,8 +808,11 @@ in the forecast. Forecasts a few days ahead often change."
 Between the briefing and the alert, a small weather line shows one icon for
 the shift (thunder, snow, sleet, heavy rain, rain, fog, strong wind, cloudy,
 partly cloudy or sunny: the most notable one in any hour of the shift), its
-low and high, and the rain (mm) or snow (cm) when above zero
-(`weather_now.py`). It uses the same forecast as the alert, so a date without
+low and high, and the rain (mm) when above zero (`weather_now.py`). Snow reads
+"Snow in the forecast" with no amount, since the forecast snow amounts were
+unreliable. On a rainy shift with the strong-wind alert the line reads "Rain
+and wind" (March 11, 2026), and a dry or foggy shift with it shows strong
+wind. It uses the same forecast as the alert, so a date without
 a forecast has no line, and it never changes the estimate. The weather icons,
 the alert icons and the NWS logo are local files in `static/weather_icons/`
 that are not in git; without them the line and the alerts show their words
@@ -834,8 +838,9 @@ shift." or, if the forecast cannot be read, "Weather forecast unavailable right
 now." Like event warnings, weather alerts never change the estimate or the
 range.
 
-For every shift that is not over yet and ends within 4 days, one more caption
-points to the official watches and warnings, with or without an alert: "For
+For every shift that is not over yet and ends within 4 days, and for any
+shift not yet over whose weather line shows snow, one more caption points to
+the official watches and warnings, with or without an alert: "For
 snow, ice and the latest official watches and warnings, check the National
 Weather Service: NWS Seattle." with the NWS logo in front of it (for example
 November 28, 2026, picked on November 27). It is only a link to

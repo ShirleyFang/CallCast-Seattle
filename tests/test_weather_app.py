@@ -107,6 +107,15 @@ class WeatherAlertOnScreenTests(unittest.TestCase):
         app = run_app(WINDY)
         self.assertNotIn(NWS_SHOWN, notes(app))
 
+    # A Snow line turns the note on for a shift 6 days ahead, past the usual 4 days.
+    def test_snow_line_turns_the_nws_note_on(self):
+        snow = {"condition": "snow", "label": "Snow in the forecast", "temp_min": -1.0, "temp_max": 2.0,
+                "rain_mm": 3.0, "snow_cm": 1.0, "source": "live"}
+        later = date.today() + timedelta(days=6)
+        with mock.patch.object(weather_now, "get_shift_weather", return_value=snow):
+            self.assertIn(NWS_SHOWN, notes(run_app(later)))
+        self.assertNotIn(NWS_SHOWN, notes(run_app(later)))
+
     def test_weather_captions_have_no_percentages(self):
         app = run_app(TOMORROW)
         weather = {NOTE, NWS_SHOWN, *MESSAGES.values()}

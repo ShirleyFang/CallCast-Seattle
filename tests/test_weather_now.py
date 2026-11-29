@@ -25,6 +25,7 @@ from weather_now import (  # noqa: E402
     ALERT_ICONS,
     CONDITIONS,
     ICON_DIR,
+    LABELS,
     code_shifts,
     get_shift_weather,
     notable_code,
@@ -77,9 +78,11 @@ class ConditionTests(unittest.TestCase):
         self.assertEqual(shift_condition(2, 50.0, 20.0), "partly_cloudy")
         self.assertEqual(shift_condition(0, 10.0, 20.0), "sun")
 
-    def test_fog_and_rain_beat_wind(self):
-        self.assertEqual(shift_condition(45, 100.0, 80.0), "fog")
+    # Rain keeps its icon with the wind alert; fog gives way to wind, as a dry shift does.
+    def test_rain_beats_wind_and_wind_beats_fog(self):
         self.assertEqual(shift_condition(61, 100.0, 80.0), "rain")
+        self.assertEqual(shift_condition(45, 100.0, 80.0), "wind")
+        self.assertEqual(shift_condition(45, 100.0, 64.9), "fog")
 
     def test_one_hour_of_thunder_beats_a_day_of_rain(self):
         self.assertEqual(notable_code(pd.Series([61.0] * 23 + [95.0])), 95)
@@ -142,12 +145,23 @@ class ShiftSummaryTests(unittest.TestCase):
         self.assertIn(day, code_shifts(hourly(calm(day))).index)
 
     def test_text_shows_rain_or_snow_only_above_zero(self):
-        base = {"label": "Rain", "temp_min": -0.4, "temp_max": 9.2, "rain_mm": 12.34, "snow_cm": 0.0}
+        base = {"condition": "rain", "label": "Rain", "temp_min": -0.4, "temp_max": 9.2,
+                "rain_mm": 12.34, "snow_cm": 0.0}
         self.assertEqual(weather_text(base), "Rain · Low 0 °C, high 9 °C · 12.3 mm rain")
-        self.assertEqual(weather_text({**base, "label": "Cloudy", "rain_mm": 0.02}),
+        self.assertEqual(weather_text({**base, "condition": "cloudy", "label": "Cloudy", "rain_mm": 0.02}),
                          "Cloudy · Low 0 °C, high 9 °C")
-        self.assertEqual(weather_text({**base, "label": "Snow", "rain_mm": 8.0, "snow_cm": 4.2}),
-                         "Snow · Low 0 °C, high 9 °C · 4.2 cm snow")
+
+    # Forecast snow amounts were off on real snow shifts, so a snowy shift names no amount at all.
+    def test_snow_text_has_no_amount(self):
+        snow = {"condition": "snow", "label": LABELS["snow"], "temp_min": -0.4, "temp_max": 4.8,
+                "rain_mm": 6.5, "snow_cm": 1.6}
+        for cm in (1.6, 0.0):
+            with self.subTest(snow_cm=cm):
+                text = weather_text({**snow, "snow_cm": cm})
+                self.assertEqual(text, "Snow in the forecast · Low 0 °C, high 5 °C")
+                self.assertNotIn("cm", text)
+        # snow under another icon also hides the amount, since the rain total includes it
+        self.assertNotIn("mm", weather_text({**snow, "condition": "thunder", "label": "Thunderstorms"}))
 
     def test_html_has_the_icon_and_alt_text(self):
         summary = {"condition": "rain", "label": "Rain", "temp_min": 4.0, "temp_max": 11.0,
@@ -225,6 +239,19 @@ class ForecastSourceTests(unittest.TestCase):
         # same url and params, so Streamlit's cache downloads it once for both
         self.assertEqual(self.calls[0], self.calls[1])
 
+    # Mar 11 2026: rain all shift with gusts at the wind alert's 65 km/h, so the line names both.
+    def test_rain_with_the_wind_alert_says_rain_and_wind(self):
+        self.store(calm("2026-03-11", code=63, cloud=100.0, temp=6.0, gust=65.0, rain=1.0))
+        out = get_shift_weather("2026-03-11", pd.Timestamp("2026-11-27"), self.root)
+        alerts = weather_alerts.get_weather_alerts("2026-03-11", pd.Timestamp("2026-11-27"), self.root)
+        self.assertEqual(alerts["kinds"], ["wind"])
+        self.assertEqual((out["condition"], out["label"]), ("rain", "Rain and wind"))
+        self.assertEqual(weather_text(out).split(" · ")[-1], f"{len(shift_hours('2026-03-11'))}.0 mm rain")
+
+    def test_rain_without_the_wind_alert_says_rain(self):
+        self.store(calm("2026-03-11", code=63, cloud=100.0, temp=6.0, gust=64.9, rain=1.0))
+        self.assertEqual(get_shift_weather("2026-03-11", pd.Timestamp("2026-11-27"), self.root)["label"], "Rain")
+
     def test_live_forecast_after_the_planning_time_is_ahead(self):
         fetch = self.fake(calm("2026-11-30", code=71, cloud=100.0, temp=-1.0, snow=0.2))
         out = get_shift_weather("2026-11-30", pd.Timestamp("2026-11-27 09:30"), self.root, fetch)
@@ -262,10 +289,10 @@ def lines(app):
 class WeatherIconOnScreenTests(unittest.TestCase):
     @unittest.skipUnless(ICON_DIR.exists(), "no local icon folder")
     def test_demo_date_shows_its_icon(self):
-        # Wed Mar 11 2026: the saved day-3 forecast has rain all shift
+        # Wed Mar 11 2026: the saved day-3 forecast has rain all shift and the wind alert
         shown = lines(run_app(date(2026, 3, 11)))
         self.assertEqual(len(shown), 1)
-        self.assertIn('alt="Rain"', shown[0])
+        self.assertIn('alt="Rain and wind"', shown[0])
 
     def test_icon_does_not_change_the_estimate(self):
         with_icon = run_app(date(2026, 3, 11))
@@ -286,4 +313,4 @@ class WeatherIconOnScreenTests(unittest.TestCase):
                 shown = lines(run_app(date(2026, 3, 11)))
         self.assertEqual(len(shown), 1)
         self.assertNotIn("<img", shown[0])
-        self.assertIn("Rain</strong> · Low", shown[0])
+        self.assertIn("Rain and wind</strong> · Low", shown[0])

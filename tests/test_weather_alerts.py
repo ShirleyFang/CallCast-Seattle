@@ -236,6 +236,15 @@ class NwsNoteTests(unittest.TestCase):
         self.assertFalse(show_nws("2025-06-07", "2025-06-08 08:00"))
         self.assertFalse(show_nws("2025-06-07", "2025-06-20"))
 
+    # A Snow line turns the note on for any shift not yet over, even past the 4 days.
+    def test_snow_turns_it_on_for_upcoming_shifts(self):
+        self.assertTrue(show_nws("2025-06-07", "2025-06-01", snow=True))
+        self.assertFalse(show_nws("2025-06-07", "2025-06-01"))
+
+    # A snow shift that is over gets no note: the link shows today's warnings, not that day's.
+    def test_snow_does_not_turn_it_on_once_the_shift_is_over(self):
+        self.assertFalse(show_nws("2026-02-18", "2026-11-29", snow=True))
+
 
 class WordingTests(unittest.TestCase):
     def test_messages_are_plain_and_have_no_numbers(self):

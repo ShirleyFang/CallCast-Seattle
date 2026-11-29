@@ -11,7 +11,10 @@ import pandas as pd
 
 from app_data import known_history, load_tables
 from text_blocks import plain
-from chart_theme import DAY_STOPS, PANEL_BG, ROSE_LINE, history_line_chart, mix, ramp
+from chart_theme import (
+    DAY_STOPS, PANEL_BG, ROSE_LINE, STATION_COLORS, STATION_EDGES, UNPICKED_BAR, UNPICKED_EDGE,
+    history_line_chart, mix,
+)
 from station_areas import AREA_LAYER_ID, area_selection, selected_stations
 from station_compare import (
     AVERAGE,
@@ -117,12 +120,14 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(list(means.index), ids)
         bars = station_bar_chart(means, ["SFD 10", "SFD 2"]).data[0]
         colors = dict(zip(bars.x, bars.marker.color))
-        self.assertEqual(colors["SFD 10"], COLORS[0])
-        self.assertEqual(colors["SFD 2"], COLORS[1])
-        # The rest sit on the mint-to-rose scale: the busiest station rose, the quietest mint.
-        plain = dict(zip(ids, station_bar_chart(means).data[0].marker.color))
-        self.assertEqual(plain[means.idxmax()], DAY_STOPS[-1])
-        self.assertEqual(plain[means.idxmin()], ramp(DAY_STOPS, means.min() / means.max()))
+        edges = dict(zip(bars.x, bars.marker.line.color))
+        self.assertEqual((colors["SFD 10"], edges["SFD 10"]), (STATION_COLORS[0], STATION_EDGES[0]))
+        self.assertEqual((colors["SFD 2"], edges["SFD 2"]), (STATION_COLORS[1], STATION_EDGES[1]))
+        # Every other station, busy or quiet, is the same neutral grey, so only the picks stand out.
+        rest = [s for s in ids if s not in ("SFD 10", "SFD 2")]
+        self.assertEqual({colors[s] for s in rest}, {UNPICKED_BAR})
+        self.assertEqual({edges[s] for s in rest}, {UNPICKED_EDGE})
+        self.assertEqual(set(station_bar_chart(means).data[0].marker.color), {UNPICKED_BAR})
 
     def test_citywide_charts_use_the_rose_line_and_day_scale(self):
         # Pick colours mean a picked station; the whole city is a deep rose line over the
