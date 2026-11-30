@@ -255,6 +255,20 @@ class WordingTests(unittest.TestCase):
                     self.assertNotIn(word, text)
         self.assertNotIn("%", weather_alerts.NOTE)
 
+    def test_alerts_name_call_types_with_especially_not_mostly(self):
+        alerts = {k: MESSAGES[k] for k in ["wind", "freeze", "spell", "freeze_spell"]}
+        for key, text in alerts.items():
+            with self.subTest(message=key):
+                self.assertIn("especially", text)
+                self.assertNotIn("mostly", text.lower())
+                self.assertNotIn("elevator", text.lower())
+        self.assertIn("downed wires and rescues", alerts["wind"])
+        for key in ["freeze", "spell", "freeze_spell"]:
+            self.assertIn("fire alarms, fires and water leaks", alerts[key])
+        for key in ["spell", "freeze_spell"]:
+            self.assertTrue(alerts[key].endswith("Calls usually rise further from about the third day."))
+        self.assertNotIn("third day", alerts["freeze"])
+
     def test_nws_note_is_plain_and_only_links_to_the_nws_page(self):
         note = weather_alerts.NWS_NOTE
         self.assertNotIn("%", note)

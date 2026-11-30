@@ -196,6 +196,30 @@ class WeatherSubTabTests(unittest.TestCase):
         for word in ["MAE", "model", "ERA5"]:
             self.assertNotIn(word, captions)
 
+    def test_call_type_chart_sits_between_cold_spell_and_events(self):
+        app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=60)
+        self.assertFalse(app.exception, [e.message for e in app.exception])
+        headings = [m.value for m in app.markdown if m.value.startswith("#####")]
+        spell = headings.index("##### Calls during a cold spell")
+        self.assertEqual(headings[spell + 1], "##### Which calls went up")
+        self.assertEqual(headings[spell + 2], "##### Past weather events")
+        self.assertTrue(any(m.value.startswith("**Hard freeze** (lows of -2 °C or colder): 20 days")
+                            for m in app.markdown))
+        text = " ".join(notes(app))
+        self.assertIn("Fires rose in cold weather", text)
+        self.assertIn("Rescues include all rescue calls, not only elevators.", text)
+        for word in ["encampment", "homeless", "%", "mostly"]:
+            self.assertNotIn(word, " ".join(t for t in notes(app) if "calls a shift" in t or "rose" in t))
+
+    def test_picking_strong_wind_for_call_types(self):
+        app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=60)
+        picker = [p for p in app.get("button_group") if p.label == "Weather type"][0]
+        picker.set_value("Strong wind").run(timeout=60)
+        self.assertFalse(app.exception, [e.message for e in app.exception])
+        self.assertTrue(any(m.value.startswith("**Strong wind** (gusts of 70 km/h or more)")
+                            for m in app.markdown))
+        self.assertIn("Strong wind brought more downed wires and rescues", " ".join(notes(app)))
+
     def test_picking_another_event(self):
         app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=60)
         picker = app.get("button_group")
