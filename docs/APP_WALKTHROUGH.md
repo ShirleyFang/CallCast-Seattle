@@ -28,7 +28,7 @@ The app has three tabs:
    days, weekday, month and call type), **Stations** (station-area map; click
    up to 3 areas to compare them), **Events** (how calls changed near the
    venues on past event days) and **Weather** (calls on cold and hot days,
-   during cold spells and in past weather events).
+   during cold spells, which call types went up and past weather events).
 3. **About** - read the source, definitions, left-out data and
    limitations.
 
@@ -696,9 +696,10 @@ mix only. The model uses total calls, not separate category targets.
 
 ### Weather
 
-Three charts of how citywide calls changed with the weather
+Four charts of how citywide calls changed with the weather
 (`weather_explore.py`, from `data/weather_effects.csv`,
-`data/weather_events.csv` and `data/weather_event_shifts.csv`, made by
+`data/weather_call_types.csv`, `data/weather_events.csv` and
+`data/weather_event_shifts.csv`, made by
 `scripts/make_weather_effects.py`). Each compares calls with a usual day: the
 same weekday up to 4 weeks before and after, without extreme-weather days and
 holidays. The numbers use 2022 to 2025 and do not change with the selected
@@ -709,6 +710,14 @@ with muted blue for cold groups, sage for mild and brick for hot.
   coldest lows to the hottest highs. Holidays are left out.
 * Calls during a cold spell: a single cold day, then day 1, 2, 3 and 4 or
   later of a spell (2 or more days in a row below freezing).
+* Which calls went up: pick hard freeze, hot day or strong wind. One bar per
+  call type (medical, fire alarms, fires, water leaks, downed wires, rescues,
+  traffic, other) shows how many more calls a shift it had than usual, in
+  calls rather than percentages so small types do not look bigger than they
+  are. The sentence under it changes with the pick, for example "Fires rose in
+  cold weather, along with fire alarms, water leaks and medical calls." Rescues
+  are the whole rescue group, not only elevators. The counts by type come from
+  `data/city_shift_call_types.csv` (Shirley).
 * Past weather events: pick one of four events (December 2022 cold, snow
   and ice; January 2024 cold snap; July 2022 heat wave; November 2024
   windstorm). The line shows each day's citywide calls from a week before to
@@ -796,11 +805,14 @@ briefing too). When the forecast for the shift has strong wind (gusts of
 65 km/h or more) or hard cold (a low of -3 °C or colder, or -1 °C or colder on
 2 or more days in a row), it shows a gold warning, the same kind as the
 event warnings in the station cards. The thresholds come from Step 15 in the
-README. The text is plain, with no percentages, for example "Strong wind is
-forecast for this shift. Windstorms usually bring more calls than usual." on
-March 11, 2026. Each alert line has its own icon at the left: a windsock for
-strong wind, a snowflake for a hard freeze and a thermometer for a cold spell.
-A note under it says "Weather alerts are informational and are not included
+README. The text is plain, with no percentages, and names the call types
+that stand out (README Step 15 (g)), for example "Strong wind is forecast for
+this shift. Windstorms usually bring more calls than usual, especially downed
+wires and rescues." on March 11, 2026. The cold alerts say "especially fire
+alarms, fires and water leaks", and a cold spell adds "Calls usually rise
+further from about the third day." Each alert line has its own icon at the
+left: a windsock for strong wind, a snowflake for a hard freeze and a
+thermometer for a cold spell. A note under it says "Weather alerts are informational and are not included
 in the forecast. Forecasts a few days ahead often change."
 
 ![Weather alert](walkthrough_images/10_weather_alert.jpg)

@@ -1,7 +1,8 @@
 """Explore > Weather: how citywide calls changed with temperature, cold spells and past storms.
 
-Reads data/weather_effects.csv, data/weather_events.csv and data/weather_event_shifts.csv, made by
-scripts/make_weather_effects.py (2022-2025, the Step 15 method; holidays left out of the charts).
+Reads data/weather_effects.csv, data/weather_call_types.csv, data/weather_events.csv and
+data/weather_event_shifts.csv, made by scripts/make_weather_effects.py (2022-2025, the Step 15
+method; holidays left out of the charts).
 """
 
 from pathlib import Path
@@ -30,6 +31,7 @@ ROOT = Path(__file__).resolve().parent
 EFFECTS_PATH = ROOT / "data/weather_effects.csv"
 EVENTS_PATH = ROOT / "data/weather_events.csv"
 EVENT_SHIFTS_PATH = ROOT / "data/weather_event_shifts.csv"
+CALL_TYPES_PATH = ROOT / "data/weather_call_types.csv"
 
 # The event days are shaded a pale cold blue behind the calls line.
 EVENT_SHADE = hex_to_rgba(COLD_BLUE, 0.12)
@@ -93,6 +95,21 @@ def load_weather_effects(
     return effects, events, shifts
 
 
+# chart 3: what each weather group means, and the sentence under its bars
+CALL_TYPE_WEATHER = {
+    "Hard freeze": "lows of -2 °C or colder",
+    "Hot day": "highs of 30 °C or hotter",
+    "Strong wind": "gusts of 70 km/h or more",
+}
+CALL_TYPE_LEADS = {
+    "Hard freeze": "Fires rose in cold weather, along with fire alarms, water leaks and medical calls. "
+    "Water leaks went from about 1 to 5 a shift, most of them after a few freezing days.",
+    "Hot day": "Hot days brought more medical calls above all, plus a few more fires and fire alarms.",
+    "Strong wind": "Strong wind brought more downed wires and rescues, plus fire alarms and medical "
+    "calls. Fires went down.",
+}
+
+
 def _hover(rows, spells=False):
     # A single cold day is not part of a spell, so its bar gives only the day count.
     return [
@@ -104,7 +121,7 @@ def _hover(rows, spells=False):
     ]
 
 
-def _bars(rows, spells=False, **axes):
+def _bars(rows, spells=False, customdata=None, **axes):
     # Rounded bars with the extra calls written at the end, like the Events chart. Each bar is
     # on the mint-to-rose scale by its extra calls: none or fewer is mint, the most is rose.
     fills, edges = zip(*(day_colors(v, rows["extra_calls"].max()) for v in rows["extra_calls"]))
@@ -114,7 +131,7 @@ def _bars(rows, spells=False, **axes):
         text=[f"{x:+.0f}" for x in rows["extra_calls"]],
         textposition="outside",
         cliponaxis=False,
-        customdata=_hover(rows, spells),
+        customdata=_hover(rows, spells) if customdata is None else customdata,
         showlegend=False,
     )
 
@@ -180,6 +197,84 @@ def spell_chart(effects):
     return fig
 
 
+def load_call_types(path=CALL_TYPES_PATH):
+    """Chart 3 rows, checked for the columns it uses."""
+    table = pd.read_csv(path)
+    missing = {"weather", "weather_order", "call_type", "type_order", "shifts", "events", "usual_calls",
+               "calls", "extra_calls"} - set(table.columns)
+    if missing:
+        raise ValueError(f"weather_call_types.csv is missing {sorted(missing)}")
+    return table.sort_values(["weather_order", "type_order"])
+
+
+def call_type_summary(rows):
+    """One line about a weather group, e.g. 'Hard freeze (lows of -2 °C or colder): 20 days in 9
+    events · about 52 more calls a shift'."""
+    first = rows.iloc[0]
+    return (f"**{first['weather']}** ({CALL_TYPE_WEATHER[first['weather']]}): {first['shifts']} days in "
+            f"{first['events']} events · about {rows['extra_calls'].sum():.0f} more calls a shift")
+
+
+def call_type_chart(rows):
+    """Horizontal bars, one per call type in a fixed order: extra citywide calls per shift."""
+    rows = rows.sort_values("type_order")
+    hover = [f"Usual: {r.usual_calls:.1f} calls a shift · on these days: {r.calls:.1f}"
+             for r in rows.itertuples()]
+    fig = go.Figure(
+        _bars(
+            rows,
+            customdata=hover,
+            x=rows["extra_calls"],
+            y=rows["call_type"],
+            orientation="h",
+            hovertemplate="%{x:+.1f} calls a shift<br>%{customdata}<extra></extra>",
+        )
+    )
+    apply_plotly_theme(fig, height=110 + 30 * len(rows))
+    fig.add_vline(x=0, line={"color": BORDER_COLOR, "width": 1.5})
+    fig.update_layout(
+        margin={"l": 10, "r": 40, "t": 12, "b": 32},
+        xaxis={
+            "title": {"text": "Extra citywide calls per shift vs usual", "font": AXIS_TITLE_FONT},
+            "range": _pad(rows["extra_calls"]),
+            "showgrid": True,
+            "gridcolor": GRID_COLOR,
+            "griddash": "dot",
+        },
+        yaxis={"autorange": "reversed", "showgrid": False, "rangemode": "normal"},
+    )
+    return fig
+
+
+def show_call_types(st, path=CALL_TYPES_PATH):
+    """Chart 3: which call types went up in each kind of extreme weather."""
+    try:
+        table = load_call_types(path)
+    except (OSError, ValueError) as exc:
+        st.info(f"Calls by type are not available: {exc}")
+        return
+    with st.container(key="explore_card_call_types"):
+        st.markdown("##### Which calls went up")
+        names = list(dict.fromkeys(table["weather"]))
+        choice = (
+            st.segmented_control("Weather type", names, default=names[0], key="weather_call_type")
+            or names[0]
+        )
+        rows = table[table["weather"] == choice]
+        st.markdown(call_type_summary(rows))
+        st.plotly_chart(call_type_chart(rows), width="stretch", config=PLOT_CONFIG)
+        st.html(
+            tb.block(
+                tb.lead(CALL_TYPE_LEADS[choice]),
+                tb.more(
+                    "Each bar is extra calls a shift, not a percentage, so small call types do not "
+                    "look bigger than they are. Rescues include all rescue calls, not only "
+                    "elevators. Holidays are left out."
+                ),
+            )
+        )
+
+
 def event_summary(event):
     """One line about an event, e.g. 'Lowest low -10 °C · about 459 calls a shift vs about 302 usual'."""
     if event["kind"] == "heat":
@@ -239,6 +334,7 @@ def show_weather_effects(
     effects_path=EFFECTS_PATH,
     events_path=EVENTS_PATH,
     shifts_path=EVENT_SHIFTS_PATH,
+    call_types_path=CALL_TYPES_PATH,
 ):
     """Draw the Weather view into a Streamlit container."""
     try:
@@ -284,6 +380,8 @@ def show_weather_effects(
                 tb.terms([("Cold spell", "Two or more days in a row below freezing.")]),
             )
         )
+
+    show_call_types(st, call_types_path)
 
     with st.container(key="explore_card_weather_events"):
         st.markdown("##### Past weather events")

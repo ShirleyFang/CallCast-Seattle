@@ -60,13 +60,17 @@ TIMEOUT = (3, 5)
 RETRY_SECONDS = 300
 
 MESSAGES = {
-    "wind": "Strong wind is forecast for this shift. Windstorms usually bring more calls than usual.",
+    # call types from README Step 15 (g): what stands out, not the biggest count (medical rises too)
+    "wind": "Strong wind is forecast for this shift. Windstorms usually bring more calls than usual, "
+    "especially downed wires and rescues.",
     "freeze": "Very cold weather is forecast for this shift, well below freezing. "
-    "Hard freezes usually bring more calls than usual.",
+    "Hard freezes usually bring more calls than usual, especially fire alarms, fires and water leaks.",
     "spell": "A cold spell is forecast, below freezing for two or more days in a row. "
-    "Cold spells usually bring more calls than usual.",
+    "Cold spells usually bring more calls than usual, especially fire alarms, fires and water leaks. "
+    "Calls usually rise further from about the third day.",
     "freeze_spell": "Very cold weather is forecast for this shift, as part of a cold spell of two or "
-    "more days. Cold spells usually bring more calls than usual.",
+    "more days. Cold spells usually bring more calls than usual, especially fire alarms, fires and "
+    "water leaks. Calls usually rise further from about the third day.",
     "clear": "No weather alerts for this shift.",
     "not_yet": "No weather forecast available yet. Weather alerts appear about 4 days before the shift.",
     "unavailable": "Weather forecast unavailable right now.",

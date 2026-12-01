@@ -4,6 +4,8 @@
 #                                   per group, with shifts, events, usual calls, calls, extra calls, extra %
 #   data/weather_events.csv         chart 4: a few past weather events checked in ERA5, one row each
 #   data/weather_event_shifts.csv   chart 4: every shift from a week before to a week after each event
+#   data/weather_call_types.csv     chart 3: for hard freezes, hot days and strong wind, extra calls
+#                                   per shift by call type (data/city_shift_call_types.csv, Shirley)
 #
 # Same method as Step 15 (b): usual = citywide calls on the same weekday +-4 weeks, leaving out
 # extreme-weather shifts. Here holidays and special days (is_holiday, is_holiday_eve, Dec 24-26,
@@ -24,6 +26,8 @@ ERA5_CACHE = 'data/weather_hourly_era5.csv'
 EFFECTS_PATH = 'data/weather_effects.csv'
 EVENTS_PATH = 'data/weather_events.csv'
 EVENT_SHIFTS_PATH = 'data/weather_event_shifts.csv'
+CALL_TYPES_IN = 'data/city_shift_call_types.csv'
+CALL_TYPES_PATH = 'data/weather_call_types.csv'
 START, END = '2022-01-01', '2026-01-01'   # END exclusive: 2026 is the test year
 USUAL_WEEKS = 4
 WINDOW_DAYS = 7                           # chart 4: days shown before and after each event
@@ -41,6 +45,17 @@ TEMPERATURE_GROUPS = [
     ('High 25 to 30 °C', lambda w: w['temp_max'] >= 25),
     ('Mild', lambda w: pd.Series(True, index=w.index)),
 ]
+
+# chart 3: the weather groups (ERA5, Step 15 thresholds) and the call types, as the app names them.
+# rescue is the whole rescue group (not only elevators); the two medical columns are added up.
+CALL_TYPE_WEATHER = [
+    ('Hard freeze', lambda w: w['temp_min'] <= -2),
+    ('Hot day', lambda w: w['temp_max'] >= HEAT),
+    ('Strong wind', lambda w: w['gust_max'] >= WIND),
+]
+CALL_TYPES = {'Medical': ['medical_bls', 'medical_als'], 'Fire alarms': ['alarm'], 'Fires': ['fire'],
+              'Water leaks': ['water_job'], 'Downed wires': ['wires_down'], 'Rescues': ['rescue'],
+              'Traffic': ['traffic'], 'Other': ['other']}
 
 # chart 4: dates checked in ERA5 below (assert), described in plain words
 WEATHER_EVENTS = [
@@ -113,6 +128,36 @@ effects = pd.DataFrame(rows)
 effects.to_csv(EFFECTS_PATH, index=False)
 print('\n' + effects.to_string(index=False))
 
+# 3b. chart 3: which call types went up, in extra calls per shift (not %, so small types do not look
+# like the main cause). Same days and usual as chart 1: holidays left out.
+types = pd.read_csv(CALL_TYPES_IN, parse_dates=['ShiftDate'], index_col='ShiftDate')
+types = types[~types['Masked']].reindex(city.index)
+assert (types['calls'] == city['calls']).all(), 'call types add up to the same calls'
+assert types.index.max() < pd.Timestamp('2026-01-01'), '2026 is not used'
+by_type = pd.DataFrame({name: types[cols].sum(axis=1).astype(float) for name, cols in CALL_TYPES.items()})
+type_usual = pd.DataFrame({name: [usual(by_type[name], extreme | holiday, d, weeks=USUAL_WEEKS)[0]
+                                  for d in city.index] for name in CALL_TYPES}, index=city.index)
+type_rows = []
+for w_order, (weather_group, rule) in enumerate(CALL_TYPE_WEATHER):
+    days = city.index[rule(city).to_numpy() & ~holiday.to_numpy()]
+    days = days[city.loc[days, 'usual'].notna().to_numpy()]
+    for t_order, name in enumerate(CALL_TYPES):
+        type_rows.append({'weather': weather_group, 'weather_order': w_order, 'call_type': name,
+                          'type_order': t_order, 'shifts': len(days), 'events': events(days).nunique(),
+                          'usual_calls': round(type_usual.loc[days, name].mean(), 1),
+                          'calls': round(by_type.loc[days, name].mean(), 1),
+                          'extra_calls': round((by_type.loc[days, name] - type_usual.loc[days, name]).mean(), 1) + 0.0,
+                          'years': '2022-2025'})
+call_types = pd.DataFrame(type_rows)
+# the types add up to the total extra calls of chart 1's method (within rounding)
+for weather_group, rows_ in call_types.groupby('weather'):
+    days = city.index[CALL_TYPE_WEATHER[rows_['weather_order'].iloc[0]][1](city).to_numpy() & ~holiday.to_numpy()]
+    total = (city.loc[days, 'calls'] - city.loc[days, 'usual']).mean()
+    assert abs(rows_['extra_calls'].sum() - total) < 0.6, weather_group
+call_types.to_csv(CALL_TYPES_PATH, index=False)
+print('\n' + call_types.pivot(index='call_type', columns='weather', values='extra_calls')
+      .loc[list(CALL_TYPES)].to_string())
+
 # 4. chart 4: past events, checked in ERA5, with a week on each side
 CHECKS = {'cold': lambda w: w['temp_min'] <= FREEZE, 'heat': lambda w: w['temp_max'] >= HEAT,
           'wind': lambda w: w['gust_max'] >= WIND}
@@ -140,4 +185,4 @@ for e in WEATHER_EVENTS:
 pd.DataFrame(event_rows).to_csv(EVENTS_PATH, index=False)
 pd.concat(shift_rows).to_csv(EVENT_SHIFTS_PATH, index=False)
 print('\n' + pd.DataFrame(event_rows).drop(columns='note').to_string(index=False))
-print(f"\nsaved {EFFECTS_PATH}, {EVENTS_PATH}, {EVENT_SHIFTS_PATH}")
+print(f"\nsaved {EFFECTS_PATH}, {CALL_TYPES_PATH}, {EVENTS_PATH}, {EVENT_SHIFTS_PATH}")

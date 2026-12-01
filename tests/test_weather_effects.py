@@ -73,6 +73,28 @@ class WeatherEffectTests(unittest.TestCase):
         wind = self.events[self.events["kind"] == "wind"]
         self.assertTrue((wind["strongest_gust"] >= 70).all())
 
+    def test_call_types_add_up_to_the_extra_calls(self):
+        # chart 3: each weather group's call types add up to its total extra calls (chart 1 method)
+        types = pd.read_csv(DATA / "weather_call_types.csv")
+        self.assertEqual(sorted(types["weather"].unique()), ["Hard freeze", "Hot day", "Strong wind"])
+        self.assertTrue((types["years"] == "2022-2025").all())
+        self.assertTrue((types.groupby("weather")["call_type"].count() == 8).all())
+        diff = types["calls"] - types["usual_calls"] - types["extra_calls"]
+        self.assertLessEqual(diff.abs().max(), 0.11)
+        freeze = self.effects.set_index("group").loc["Low -2 °C or colder"]
+        hard = types[types["weather"] == "Hard freeze"]
+        self.assertEqual(hard["shifts"].iloc[0], freeze["shifts"])
+        self.assertAlmostEqual(hard["extra_calls"].sum(), freeze["extra_calls"], delta=0.6)
+
+    def test_call_types_that_stand_out(self):
+        # the types the alerts name: wires and rescues in wind; alarms, fires and leaks in a freeze
+        types = pd.read_csv(DATA / "weather_call_types.csv").set_index(["weather", "call_type"])["extra_calls"]
+        self.assertGreater(types["Strong wind", "Downed wires"], 3)
+        self.assertGreater(types["Strong wind", "Rescues"], 5)
+        self.assertLess(types["Strong wind", "Fires"], 0)
+        for name in ["Fire alarms", "Fires", "Water leaks"]:
+            self.assertGreater(types["Hard freeze", name], 3)
+
     def test_notes_are_plain(self):
         for note in self.events["note"]:
             for word in ["ERA5", "model", "MAE", "%"]:
