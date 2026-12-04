@@ -8,34 +8,26 @@ You only need **Docker Desktop**. No Python setup.
 
 **1. Install Docker Desktop** from [docker.com](https://www.docker.com/products/docker-desktop/) (free for personal and school use). Open it and wait until it says **running**.
 
-**2. Get the code** (in a terminal):
+**2. Start the app** (in a terminal). The first time it downloads the ready-made app from [Docker Hub](https://hub.docker.com/r/ryankrdh/callcast-seattle), which takes a minute or two. There is nothing to clone or build:
 
 ```bash
-git clone https://github.com/ShirleyFang/CallCast-Seattle.git
-cd CallCast-Seattle
+docker run --rm -p 8501:8501 ryankrdh/callcast-seattle
 ```
 
-**3. Build the app** (about 2 minutes the first time):
+**3. Open [http://localhost:8501](http://localhost:8501)** in your browser.
+
+If you ran it before, get the newest version first, then start it again:
 
 ```bash
-docker build -t callcast-seattle .
+docker pull ryankrdh/callcast-seattle
 ```
-
-**4. Start the app:**
-
-```bash
-docker run --rm -p 8501:8501 callcast-seattle
-```
-
-**5. Open [http://localhost:8501](http://localhost:8501)** in your browser.
 
 **To stop it:** press **Ctrl+C** in the terminal.
 
 | Problem | Fix |
 |---|---|
-| `command not found: docker` (Mac) | In Docker Desktop, Settings > Advanced, turn on **System CLI tools**, then open a new terminal. More options in "Run with Docker" below. |
-| Port 8501 is busy | Run `docker run --rm -p 8502:8501 callcast-seattle` and open `http://localhost:8502`. |
-| No weather icons | Normal on a fresh clone: they are licensed files kept out of git. The app works without them. |
+| `command not found: docker` (Mac) | In Docker Desktop, Settings > Advanced, turn on **System CLI tools**, then open a new terminal. More options, and how to build the image from the code yourself, in "Run with Docker" below. |
+| Port 8501 is busy | Run `docker run --rm -p 8502:8501 ryankrdh/callcast-seattle` and open `http://localhost:8502`. |
 
 ## Setup and run
 
@@ -53,7 +45,7 @@ uv run streamlit run app.py
 
 The tests take about a minute and a half. Then open `http://localhost:8501` in a browser. Stop the app with Ctrl+C in the terminal. If port 8501 is busy, add `--server.port 8502` and open `http://localhost:8502`.
 
-The weather icons, the alert icons, the NWS logo and the top bar's cloud and sun pictures in `static/weather_icons/` are licensed files kept out of git. A fresh clone runs without them: the weather line and the weather alerts show their words with no icon, and the top bar shows its sky with no pictures. To get the icons, ask the team for the folder and copy it into `static/weather_icons/` before running the app or building the Docker image. The tab icons (`static/tab_icons/`) and sounds (`static/sounds/`) are in git.
+The weather icons, the alert icons, the NWS logo and the top bar's cloud and sun pictures are in `static/weather_icons/`, the tab icons in `static/tab_icons/` and the sounds in `static/sounds/`. All three are in git, so a fresh clone and the Docker image show them.
 
 The fonts (Figtree and Lexend) and the map's pale basemap load from the internet. Without a network the app still works, with the browser's own font and a plain map background.
 
@@ -404,7 +396,7 @@ The app only needs the CSVs already in `data/`, not the raw 911 export. Pick a s
 - a "Data through" line: the end of the last shift that had finished at the planning time
 - a plain one-sentence shift briefing at the top (quieter, about usual, a little busier or busier, naming up to 3 stations, with no percentages; or a plain note on a date with no estimate)
 - a weather alert right under the briefing when strong wind or hard cold is forecast, up to about 4 days ahead. Like the event warning it is a note only and does not change the estimate (`weather_alerts.py`, thresholds in Step 15 (a) and (e)). Demo dates use the saved day-3 forecast. Later dates download the forecast from Open-Meteo, which gives up after a few seconds and is cached for an hour; without a network the app says the forecast is unavailable. Shifts within 4 days also get a caption that links to NWS Seattle, as does any shift not yet over whose weather line shows snow
-- a small weather line between the briefing and the alert: one icon for the shift (thunder, snow, sleet, heavy rain, rain, fog, strong wind, cloudy, partly cloudy or sunny, the most notable one in any hour of the 08:00 to 08:00 shift), the low and high, and the rain (mm) when above zero. Snow reads "Snow in the forecast" with no amount, since the forecast snow amounts were unreliable. On a rainy shift with the strong-wind alert the line reads "Rain and wind", and a dry or foggy shift with it shows strong wind. It uses the same forecast and the same download as the weather alert, so dates without a forecast show no line, and it does not change the estimate (`weather_now.py`; demo dates take the day-3 weather codes from `data/weather_codes_gfs_global_day3.csv`, made by `scripts/make_weather_codes.py`). The icons are optional local files in `static/weather_icons/` and are not in git; without them the line shows its words only
+- a small weather line between the briefing and the alert: one icon for the shift (thunder, snow, sleet, heavy rain, rain, fog, strong wind, cloudy, partly cloudy or sunny, the most notable one in any hour of the 08:00 to 08:00 shift), the low and high, and the rain (mm) when above zero. Snow reads "Snow in the forecast" with no amount, since the forecast snow amounts were unreliable. On a rainy shift with the strong-wind alert the line reads "Rain and wind", and a dry or foggy shift with it shows strong wind. It uses the same forecast and the same download as the weather alert, so dates without a forecast show no line, and it does not change the estimate (`weather_now.py`; demo dates take the day-3 weather codes from `data/weather_codes_gfs_global_day3.csv`, made by `scripts/make_weather_codes.py`). The icons are in `static/weather_icons/`; if a file is missing the line shows its words only
 - three bordered summary cards: citywide expected calls (with a range bar), the station with the biggest shift vs usual (with a range bar) and stations to watch (up to 5 stations at least 2 calls and 10% above usual, `WATCH_MIN_EXTRA` and `WATCH_MIN_SHARE` in `station_forecast.py`)
 - a flat, north-up station-area map (`forecast_map` in `station_areas.py`, separate from the sage Explore maps): a pale Carto basemap with nearby place names, white borders between areas, colour shows expected minus usual (light blue quieter, salmon busier), and each area shows its station number (plus expected calls where it fits). Point at an area for its expected calls, likely range and usual comparison; click up to 3 areas to outline them with coloured rims and compare them. A fourth click is refused with a message, and clicking a picked area again removes it. The "Compare stations (up to 3)" list under the map and the ticked rows of the ranked table stay in step with the map. The map never moves (no drag, zoom or zoom buttons), so the whole city always shows
 - a side-by-side comparison of the picked stations in bordered cards, each with its metric, range bar and any event warning (`event_warnings.py`; a note only, it does not change the estimate)
@@ -444,13 +436,13 @@ First-time setup (once per computer):
    - or in Docker Desktop, Settings > Advanced, turn on System CLI tools (it may ask for your password)
 3. Run `docker --version` again. It should print a version number.
 
-Build the image from the repository root, the `CallCast-Seattle` folder (about 2 minutes the first time):
+To run the published image without building, use `docker run --rm -p 8501:8501 ryankrdh/callcast-seattle`. To build the image from the code yourself (for example after changing it), run this from the repository root, the `CallCast-Seattle` folder (about 2 minutes the first time):
 
 ```bash
 docker build -t callcast-seattle .
 ```
 
-The image holds the app code, `models/`, `data/`, `static/` and `.streamlit/`. It leaves out `.venv`, `.git`, `.env`, the notebooks, the docs and the raw 289 MB 911 export (`.dockerignore`). It copies whatever is in `static/weather_icons/` at build time, so build after copying the icons in if you want them; without them the image still runs (see "Setup and run").
+The image holds the app code, `models/`, `data/`, `static/` and `.streamlit/`. It leaves out `.venv`, `.git`, `.env`, the notebooks, the docs and the raw 289 MB 911 export (`.dockerignore`). The weather icons in `static/weather_icons/` are in git, so the image has them.
 
 Start the app on port 8501:
 

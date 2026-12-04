@@ -826,9 +826,8 @@ unreliable. On a rainy shift with the strong-wind alert the line reads "Rain
 and wind" (March 11, 2026), and a dry or foggy shift with it shows strong
 wind. It uses the same forecast as the alert, so a date without
 a forecast has no line, and it never changes the estimate. The weather icons,
-the alert icons and the NWS logo are local files in `static/weather_icons/`
-that are not in git; without them the line and the alerts show their words
-only.
+the alert icons and the NWS logo are files in `static/weather_icons/`;
+if one is missing, the line and the alerts show their words only.
 
 `weather_alerts.py` picks the forecast that was known at the planning time:
 
