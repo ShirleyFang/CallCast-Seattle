@@ -9,7 +9,7 @@ get_shift_weather(target_date, now) returns None when there is no forecast for t
 It uses the forecast the weather alerts use (weather_alerts.forecast_source), so only weather known
 at the planning time. Saved shifts take their weather codes from data/weather_codes_gfs_global_day3.csv
 (scripts/make_weather_codes.py); later shifts use the alerts' download, which asks for the codes too.
-Icons: optional local SVGs in static/weather_icons (git-ignored); without one the line shows
+Icons: SVGs in static/weather_icons; without one the line shows
 its words only. Each weather alert gets its own icon the same way (ALERT_ICONS, alert_icon_css), and the NWS
 note the NWS logo (nws_note_html).
 """
@@ -196,7 +196,7 @@ def weather_now_html(summary, icon_dir=None):
 
 def alert_icon_css(kinds, icon_dir=None):
     """A <style> that puts each alert's icon at its left, sized like the weather line's icon, or ""
-    when no icon file is there (it is kept out of git), so the alerts look as before."""
+    when no icon file is there, so the alerts look as before."""
     rules = []
     for kind in dict.fromkeys(kinds):
         name = ALERT_ICONS.get(kind)
@@ -212,7 +212,7 @@ def alert_icon_css(kinds, icon_dir=None):
 
 
 # The NWS note with the logo (56 px, shown at 28) in place of its info mark, plus the <style>
-# that hides the mark. Without the logo file (kept out of git) the note is as before.
+# that hides the mark. Without the logo file the note is as before.
 def nws_note_html(note_html, icon_dir=None):
     if not (Path(icon_dir or ICON_DIR) / NWS_LOGO).exists():
         return note_html, ""

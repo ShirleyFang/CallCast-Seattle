@@ -20,6 +20,3 @@ Thumbs.db
 .idea/
 
 figures/
-
-# Licensed weather icons, kept local (the app works without them)
-static/weather_icons/
