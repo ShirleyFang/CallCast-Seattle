@@ -8,33 +8,26 @@ You only need **Docker Desktop**. No Python setup.
 
 **1. Install Docker Desktop** from [docker.com](https://www.docker.com/products/docker-desktop/) (free for personal and school use). Open it and wait until it says **running**.
 
-**2. Get the code** (in a terminal):
+**2. Start the app** (in a terminal). The first time it downloads the ready-made app from [Docker Hub](https://hub.docker.com/r/ryankrdh/callcast-seattle), which takes a minute or two. There is nothing to clone or build:
 
 ```bash
-git clone https://github.com/ShirleyFang/CallCast-Seattle.git
-cd CallCast-Seattle
+docker run --rm -p 8501:8501 ryankrdh/callcast-seattle
 ```
 
-**3. Build the app** (about 2 minutes the first time):
+**3. Open [http://localhost:8501](http://localhost:8501)** in your browser.
+
+If you ran it before, get the newest version first, then start it again:
 
 ```bash
-docker build -t callcast-seattle .
+docker pull ryankrdh/callcast-seattle
 ```
-
-**4. Start the app:**
-
-```bash
-docker run --rm -p 8501:8501 callcast-seattle
-```
-
-**5. Open [http://localhost:8501](http://localhost:8501)** in your browser.
 
 **To stop it:** press **Ctrl+C** in the terminal.
 
 | Problem | Fix |
 |---|---|
-| `command not found: docker` (Mac) | In Docker Desktop, Settings > Advanced, turn on **System CLI tools**, then open a new terminal. More options in "Run with Docker" below. |
-| Port 8501 is busy | Run `docker run --rm -p 8502:8501 callcast-seattle` and open `http://localhost:8502`. |
+| `command not found: docker` (Mac) | In Docker Desktop, Settings > Advanced, turn on **System CLI tools**, then open a new terminal. More options, and how to build the image from the code yourself, in "Run with Docker" below. |
+| Port 8501 is busy | Run `docker run --rm -p 8502:8501 ryankrdh/callcast-seattle` and open `http://localhost:8502`. |
 
 ## Setup and run
 
@@ -443,7 +436,7 @@ First-time setup (once per computer):
    - or in Docker Desktop, Settings > Advanced, turn on System CLI tools (it may ask for your password)
 3. Run `docker --version` again. It should print a version number.
 
-Build the image from the repository root, the `CallCast-Seattle` folder (about 2 minutes the first time):
+To run the published image without building, use `docker run --rm -p 8501:8501 ryankrdh/callcast-seattle`. To build the image from the code yourself (for example after changing it), run this from the repository root, the `CallCast-Seattle` folder (about 2 minutes the first time):
 
 ```bash
 docker build -t callcast-seattle .
